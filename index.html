@@ -271,8 +271,8 @@ html.pc .tsb:hover{background:#ffffff22}
   </div>
   <div id="frp"><div class="sbox" id="frbox">
     <div class="sh"><b>КОМНАТА</b><button id="frx" class="ib"><svg class="ic"><use href="#i-x"/></svg></button></div>
-    <div id="frh"><div class="fr-note">Код твоей комнаты: <b id="frcode" style="font-size:16px;letter-spacing:2px;color:var(--acc)"></b> <button class="kb" id="frcopy">Копировать</button></div><div class="fr-row"><img id="frav" alt=""><input id="frn" maxlength="16" placeholder="Твой ник" autocomplete="off"><button class="kb" id="fravb">Фото</button><input type="file" id="fravf" accept="image/*" style="display:none"></div><div class="fr-row"><input id="frq" maxlength="8" placeholder="Код чужой комнаты (8 символов)" autocomplete="off" style="text-transform:lowercase"><button class="kb on" id="fradd">Подключиться</button></div></div>
-    <div id="frb"><div id="frtop"></div></div>
+    <div id="frh"><div class="fr-note"><b>СОЗДАТЬ КОМНАТУ</b> — отправь другу свой код:<br><b id="frcode" style="font-size:16px;letter-spacing:2px;color:var(--acc)"></b> <button class="kb" id="frcopy">Копировать</button></div><div class="fr-row"><img id="frav" alt=""><input id="frn" maxlength="16" placeholder="Твой ник" autocomplete="off"><button class="kb" id="fravb">Фото</button><input type="file" id="fravf" accept="image/*" style="display:none"></div><div class="fr-note"><b>ПОДКЛЮЧИТЬСЯ</b> — введи код друга:</div><div class="fr-row"><input id="frq" maxlength="8" placeholder="Код чужой комнаты (8 символов)" autocomplete="off" style="text-transform:lowercase"><button class="kb on" id="fradd">Подключиться</button></div></div>
+    <div id="frb"><div id="frtop"></div><div class="fr-note" style="margin-top:8px">Сервер связи (нужен, только если без VPN не подключается):</div><div class="fr-row"><input id="frsrv" placeholder="по умолчанию (PeerJS Cloud)" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="kb" id="frsrvb">Сохранить</button></div></div>
     <div id="frf"><div class="seg2"><button id="frm0">Обычная комната<small>с ботами, любой с кодом может зайти</small></button><button id="frm1">Частная комната<small>без ботов, только игроки</small></button></div><button class="mi go" id="frplay"><span>ИГРАТЬ</span><svg class="ic"><use href="#i-play"/></svg></button></div>
   </div></div>
   <div id="set"><div class="sbox">
@@ -295,6 +295,10 @@ const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}},LW=(k,v)=
 const ID8=/^[a-z0-9]{8}$/;
 let dev=LS('cs_dev');if(!ID8.test(dev||'')){dev=Math.random().toString(36).slice(2,10).padEnd(8,'0');LW('cs_dev',dev)}
 const PFX='csb-';
+const SRV=(()=>{let v='';try{v=(localStorage.getItem('cs_srv')||'').trim()}catch(e){}
+  if(!v)return null;
+  try{const u=new URL(/^https?:\/\//.test(v)?v:'https://'+v),sec=u.protocol==='https:';
+    return{host:u.hostname,port:+u.port||(sec?443:80),path:u.pathname.replace(/\/?$/,'/'),secure:sec,key:'peerjs'}}catch(e){return null}})();
 win.NETST='connecting';
 const setNet=s=>{if(win.NETST===s)return;win.NETST=s;try{win.dispatchEvent(new Event('csnet'))}catch(e){}};
 let AVS={};
@@ -422,7 +426,7 @@ function start(){
   if(typeof Peer==='undefined'){setNet('err');return}
   setNet('connecting');
   try{
-    peer=new Peer(PFX+dev,{debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},{urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}]}});
+    peer=new Peer(PFX+dev,{...(SRV||{}),debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},{urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}]}});
   }catch(e){setNet('err');sched(8000);return}
   const me=peer;
   me.on('open',()=>{setNet('ok');dialAll()});
@@ -717,13 +721,21 @@ function frRender(){
   $('frav').src=okAv(myAv)?myAv:'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
   const top=$('frtop'),on=!!(room&&fdb);
   $('frq').style.display=$('fradd').style.display=on?'':'none';
+  const warn=window.NETST&&window.NETST!=='ok'?'<div class="fr-note" style="color:var(--acc)">Нет связи с сервером комнат. Включи VPN или укажи свой сервер ниже.</div>':'';
   if(!on){top.innerHTML='<div class="fr-note">Сеть недоступна. Обнови страницу.</div>';return}
-  top.innerHTML=`<div class="fr-note">Сеть: <b>${NSL[window.NETST]||'…'}</b></div><div class="fr-note">Ты в комнате <b>${esc(curCode)}</b>${curCode!==myCode?' (чужая)':''}. Отправь свой код другу — он введёт его в поле выше и зайдёт к тебе. Пока открыта твоя игра, комната работает.</div>`+(curCode!==myCode?'<button class="kb" data-act="home" style="margin-top:6px">Вернуться в свою комнату</button>':'');
+  top.innerHTML=warn+`<div class="fr-note">Сеть: <b>${NSL[window.NETST]||'…'}</b></div><div class="fr-note">Ты в комнате <b>${esc(curCode)}</b>${curCode!==myCode?' (чужая)':''}. Отправь свой код другу — он введёт его в поле выше и зайдёт к тебе. Пока открыта твоя игра, комната работает.</div>`+(curCode!==myCode?'<button class="kb" data-act="home" style="margin-top:6px">Вернуться в свою комнату</button>':'');
 }
 $('frcode').textContent=devId;$('frcopy').onclick=()=>{try{navigator.clipboard.writeText(devId).then(()=>toast('Код скопирован'),()=>toast('Код: '+devId))}catch(e){toast('Код: '+devId)}};$('frn').value=nick;
 $('bfr').onclick=()=>{$('frp').style.display='flex';frRender()};
 $('frx').onclick=()=>$('frp').style.display='none';
 $('frn').oninput=()=>{nick=$('frn').value.trim().slice(0,16)||defNick;stS('cs_nick',nick);lastR='';frSoon()};
+try{$('frsrv').value=localStorage.getItem('cs_srv')||''}catch(e){}
+$('frsrvb').onclick=()=>{
+  const v=$('frsrv').value.trim();
+  if(v){try{new URL(/^https?:\/\//.test(v)?v:'https://'+v)}catch(e){toast('Неверный адрес сервера');return}}
+  try{v?localStorage.setItem('cs_srv',v):localStorage.removeItem('cs_srv')}catch(e){}
+  toast(v?'Сервер сохранён, перезагружаю…':'Сервер по умолчанию, перезагружаю…');setTimeout(()=>location.reload(),700)
+};
 $('fradd').onclick=async()=>{
   const c=$('frq').value.trim().toLowerCase();
   if(!ID8.test(c)){toast('Код — 8 символов (буквы и цифры)');return}
